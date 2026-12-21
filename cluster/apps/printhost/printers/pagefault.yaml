@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagefault
+  namespace: printhost
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      ocf.berkeley.edu/flux: pagefault
+  template:
+    metadata:
+      labels:
+        ocf.berkeley.edu/flux: pagefault
+    spec:
+      containers:
+      - name: main
+        image: ghcr.io/kafu-densha/ghostscript-printer-app:latest
+        imagePullPolicy: Always
+        env:
+        - name: PORT
+          value: "8631"
+        ports:
+        - containerPort: 8631
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8631
+          initialDelaySeconds: 2
+          periodSeconds: 5
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - |
+                until ghostscript-printer-app printers >/dev/null 2>&1; do sleep 1; done
+                ghostscript-printer-app add -d "pagefault" -m "generic--pcl-6-pcl-xl-printer--pxlmono-en" -v "cups:socket://pagefault.ocf.berkeley.edu/"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagefault
+  namespace: printhost
+spec:
+  ports:
+  - port: 8631
+    targetPort: 8631
+  selector:
+    ocf.berkeley.edu/flux: pagefault
+

@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: printhost
+  namespace: printhost
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      ocf.berkeley.edu/flux: printhost
+  template:
+    metadata:
+      labels:
+        ocf.berkeley.edu/flux: printhost
+    spec:
+      containers:
+      - name: cups
+        image: docker.io/ydkn/cups:latest
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: printhost-admin
+              key: ADMIN_PASSWORD
+        ports:
+        - containerPort: 631
+        volumeMounts:
+        - name: cups-config
+          mountPath: /etc/cups/cupsd.conf
+          subPath: cupsd.conf
+        - name: cups-config
+          mountPath: /etc/cups/cups-files.conf
+          subPath: cups-files.conf
+        - name: ocf-virtual-ppd
+          mountPath: /usr/share/cups/model/ocf-virtual.ppd
+          subPath: ocf-virtual.ppd
+          readOnly: true
+        - name: cups-socket-dir
+          mountPath: /var/run/cups
+        livenessProbe:
+          failureThreshold: 6
+          httpGet:
+            path: /
+            port: 631
+          initialDelaySeconds: 10
+          timeoutSeconds: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 631
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - |
+                until lpstat -r >/dev/null 2>&1; do sleep 1; done
+
+                for P in papercut pagefault fishpaper; do
+                  for i in $(seq 1 30); do
+                    if lpadmin -p "$P" -E -v "ipp://${P}.printhost.svc.cluster.local:8631/ipp/print" -m everywhere; then
+                      break
+                    fi
+                    sleep 2
+                  done
+                done
+
+                lpadmin -p OCF \
+                  -v "file:/dev/null" \
+                  -m "ocf-virtual.ppd" \
+                  -D "OCF Printers" \
+                  -L "OCF lab" \
+                  -o printer-is-shared=true \
+                  -o job-hold-until-default=indefinite \
+                  -E
+      - name: enforcer
+        image: ghcr.io/ocf/ocf-enforcer:01q303ny21bjgggqy0gdgdrjzziywyl1
+        imagePullPolicy: Always
+        volumeMounts:
+        - name: cups-socket-dir
+          mountPath: /var/run/cups
+        env:
+        - name: WAYOUT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: enforcer-secrets
+              key: WAYOUT_PASSWORD
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: enforcer-secrets
+              key: MYSQL_PASSWORD
+      volumes:
+      - name: cups-config
+        configMap:
+          name: cups-config
+      - name: ocf-virtual-ppd
+        configMap:
+          name: ocf-virtual-ppd
+      - name: cups-socket-dir
+        emptyDir: {}
+

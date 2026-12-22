@@ -3,6 +3,8 @@ keys:
   - &michaelzls_yubikey1 age1yubikey1qdjws4vea067rq586qexcsz4k5eqmgh6mnsfld8uwy56dmkwrqhvwnt5e63
   - &rschuetz_yubikey1 age1yubikey1qdprls2yh0zhxk3rm2ldtg7wt0sud6q3w9dftc9n9nxcyxkf3cvmz7ypm23
   - &rschuetz_yubikey2 age1yubikey1qtpy5yqhhy3cvh8x48jx0dlge7uj6gmgwjp7m48zplr0uza87kdgy02f2rk
+  - &elenah_yubikey1 age1yubikey1q0ql06jnsh0kxywqrxw0r2cu758w2x5e38h6fsvh2qg4fk9tuzhq2uvn5a6
+  - &elenah_yubikey2 age1yubikey1qfmwdqdpdgkuejklqxhf3py9pjr2q32arhxhfahxg099259ugjeh73t7zal
 creation_rules:
   - path_regex: cluster/secrets/prod/.*.yaml
     encrypted_regex: ^(data|stringData)$
@@ -12,6 +14,8 @@ creation_rules:
       - *michaelzls_yubikey1
       - *rschuetz_yubikey1
       - *rschuetz_yubikey2
+      - *elenah_yubikey1
+      - *elenah_yubikey2
   - path_regex: cluster/secrets/(staging|staging-apps)/.*.yaml
     encrypted_regex: ^(data|stringData)$
     age:
@@ -20,3 +24,5 @@ creation_rules:
       - *michaelzls_yubikey1
       - *rschuetz_yubikey1
       - *rschuetz_yubikey2
+      - *elenah_yubikey1
+      - *elenah_yubikey2
